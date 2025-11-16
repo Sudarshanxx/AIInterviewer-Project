@@ -17,7 +17,10 @@ import {
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 
-import { signIn, signUp } from "@/lib/actions/auth.action";
+import {
+  signIn as serverSignIn,
+  signUp as serverSignUp,
+} from "@/lib/actions/auth.action";
 import FormField from "./FormField";
 
 const authFormSchema = (type: FormType) => {
@@ -44,6 +47,7 @@ const AuthForm = ({ type }: { type: FormType }) => {
   const onSubmit = async (data: z.infer<typeof formSchema>) => {
     try {
       if (type === "sign-up") {
+        // SIGN UP USER
         const { name, email, password } = data;
 
         const userCredential = await createUserWithEmailAndPassword(
@@ -52,11 +56,11 @@ const AuthForm = ({ type }: { type: FormType }) => {
           password
         );
 
-        const result = await signUp({
+        // STORE USER IN DATABASE
+        const result = await serverSignUp({
           uid: userCredential.user.uid,
           name: name!,
           email,
-          password,
         });
 
         if (!result.success) {
@@ -64,9 +68,14 @@ const AuthForm = ({ type }: { type: FormType }) => {
           return;
         }
 
-        toast.success("Account created successfully. Please sign in.");
-        router.push("/sign-in");
+        // GET ID TOKEN & CREATE SESSION COOKIE → LOGIN AUTOMATICALLY
+        const idToken = await userCredential.user.getIdToken(true);
+        await serverSignIn({ email, idToken });
+
+        toast.success("Account created successfully.");
+        router.push("/");
       } else {
+        // SIGN IN USER
         const { email, password } = data;
 
         const userCredential = await signInWithEmailAndPassword(
@@ -75,23 +84,20 @@ const AuthForm = ({ type }: { type: FormType }) => {
           password
         );
 
-        const idToken = await userCredential.user.getIdToken();
+        const idToken = await userCredential.user.getIdToken(true);
         if (!idToken) {
-          toast.error("Sign in Failed. Please try again.");
+          toast.error("Sign in failed. Try again.");
           return;
         }
 
-        await signIn({
-          email,
-          idToken,
-        });
+        await serverSignIn({ email, idToken });
 
         toast.success("Signed in successfully.");
         router.push("/");
       }
-    } catch (error) {
+    } catch (error: any) {
       console.log(error);
-      toast.error(`There was an error: ${error}`);
+      toast.error("There was an error. Please try again.");
     }
   };
 

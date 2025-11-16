@@ -1,3 +1,4 @@
+
 "use server";
 
 import { generateObject } from "ai";
@@ -68,7 +69,6 @@ export async function createFeedback(params: CreateFeedbackParams) {
 
 export async function getInterviewById(id: string): Promise<Interview | null> {
   const interview = await db.collection("interviews").doc(id).get();
-
   return interview.data() as Interview | null;
 }
 
@@ -76,6 +76,11 @@ export async function getFeedbackByInterviewId(
   params: GetFeedbackByInterviewIdParams
 ): Promise<Feedback | null> {
   const { interviewId, userId } = params;
+
+  if (!interviewId || !userId) {
+    console.error("Missing interviewId or userId in getFeedbackByInterviewId");
+    return null;
+  }
 
   const querySnapshot = await db
     .collection("feedback")
@@ -95,6 +100,11 @@ export async function getLatestInterviews(
 ): Promise<Interview[] | null> {
   const { userId, limit = 20 } = params;
 
+  if (!userId) {
+    console.error("Missing userId in getLatestInterviews");
+    return [];
+  }
+
   const interviews = await db
     .collection("interviews")
     .orderBy("createdAt", "desc")
@@ -112,6 +122,11 @@ export async function getLatestInterviews(
 export async function getInterviewsByUserId(
   userId: string
 ): Promise<Interview[] | null> {
+  if (!userId) {
+    console.error("Missing userId in getInterviewsByUserId");
+    return [];
+  }
+
   const interviews = await db
     .collection("interviews")
     .where("userId", "==", userId)
@@ -123,3 +138,4 @@ export async function getInterviewsByUserId(
     ...doc.data(),
   })) as Interview[];
 }
+
